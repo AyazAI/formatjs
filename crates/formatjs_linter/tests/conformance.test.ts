@@ -915,6 +915,19 @@ defineMessage({
   defaultMessage: 'a   {placeHolder}'
 })`,
   },
+  {
+    name: 'invalid + autofix: double quotes in defineMessage',
+    checkFix: true,
+    code: `import {defineMessage} from 'react-intl'
+defineMessage({
+  defaultMessage: 'Click  "Save" or "Cancel"'
+})`,
+  },
+  {
+    name: 'invalid + autofix: double quotes in FormattedMessage',
+    checkFix: true,
+    code: `<FormattedMessage defaultMessage='Click  "Save" or "Cancel"'/>`,
+  },
 ])
 
 // 21. no-offset

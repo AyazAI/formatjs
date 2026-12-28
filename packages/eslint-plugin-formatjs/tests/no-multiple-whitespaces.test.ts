@@ -116,5 +116,36 @@ ruleTester.run(name, rule, {
       errors: [{messageId: 'noMultipleWhitespaces'}],
       output: `<FormattedMessage defaultMessage="a b" />`,
     },
+    // Characters that need escaping in the fixed string
+    {
+      code: `defineMessage({defaultMessage: 'Click  "Save" or "Cancel"'})`,
+      errors: [{messageId: 'noMultipleWhitespaces'}],
+      output: `defineMessage({defaultMessage: "Click \\"Save\\" or \\"Cancel\\""})`,
+    },
+    {
+      code: `defineMessage({defaultMessage: 'C:\\\\dir  a\\nb'})`,
+      errors: [{messageId: 'noMultipleWhitespaces'}],
+      output: `defineMessage({defaultMessage: "C:\\\\dir a\\nb"})`,
+    },
+    {
+      code: 'defineMessage({defaultMessage: `costs  \\${price}`})',
+      errors: [{messageId: 'noMultipleWhitespaces'}],
+      output: 'defineMessage({defaultMessage: `costs \\${price}`})',
+    },
+    {
+      code: `<FormattedMessage defaultMessage='say  "hi"' />`,
+      errors: [{messageId: 'noMultipleWhitespaces'}],
+      output: `<FormattedMessage defaultMessage={"say \\"hi\\""} />`,
+    },
+    // No fix for a JSX attribute with an HTML entity
+    {
+      code: `<FormattedMessage defaultMessage="a  &amp; b" />`,
+      errors: [{messageId: 'noMultipleWhitespaces'}],
+    },
+    {
+      code: `<FormattedMessage defaultMessage="C:\\dir  a" />`,
+      errors: [{messageId: 'noMultipleWhitespaces'}],
+      output: `<FormattedMessage defaultMessage="C:\\dir a" />`,
+    },
   ],
 })

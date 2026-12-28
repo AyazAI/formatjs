@@ -431,9 +431,19 @@ export function patchMessage(
     messageNode.value &&
     typeof messageNode.value === 'string'
   ) {
-    return (
-      '"' + patcher(messageNode.value as string, ast).replace('"', '\\"') + '"'
-    )
+    const message = patcher(messageNode.value, ast)
+    if ((messageNode as Rule.Node).parent?.type === 'JSXAttribute') {
+      // Parsers disagree on whether the value has its HTML entities decoded.
+      if (messageNode.raw?.includes('&')) {
+        return null
+      }
+      // A JSX attribute string has no backslash escapes, so a message with a
+      // double quote goes into an expression container.
+      return message.includes('"')
+        ? `{${JSON.stringify(message)}}`
+        : `"${message}"`
+    }
+    return JSON.stringify(message)
   } else if (
     messageNode.type === 'TemplateLiteral' &&
     messageNode.quasis.length === 1 &&
@@ -443,7 +453,8 @@ export function patchMessage(
       '`' +
       patcher(messageNode.quasis[0].value.cooked!, ast)
         .replace(/\\/g, '\\\\')
-        .replace(/`/g, '\\`') +
+        .replace(/`/g, '\\`')
+        .replace(/\$\{/g, '\\${') +
       '`'
     )
   }

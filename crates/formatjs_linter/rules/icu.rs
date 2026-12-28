@@ -1851,6 +1851,38 @@ mod tests {
         let (fixed, count) = apply_fixes(tag_src, &diags);
         assert_eq!(count, 1);
         assert_eq!(fixed, "defineMessage({ defaultMessage: `<em>a b</em>` })");
+
+        // Characters that need escaping in the fixed string
+        for (src, expected) in [
+            (
+                r#"defineMessage({ defaultMessage: 'Click  "Save" or "Cancel"' })"#,
+                r#"defineMessage({ defaultMessage: "Click \"Save\" or \"Cancel\"" })"#,
+            ),
+            (
+                r"defineMessage({ defaultMessage: `costs  \${price}` })",
+                r"defineMessage({ defaultMessage: `costs \${price}` })",
+            ),
+            (
+                r#"<FormattedMessage defaultMessage='say  "hi"' />"#,
+                r#"<FormattedMessage defaultMessage={"say \"hi\""} />"#,
+            ),
+            (
+                r#"<FormattedMessage defaultMessage="C:\dir  a" />"#,
+                r#"<FormattedMessage defaultMessage="C:\dir a" />"#,
+            ),
+        ] {
+            let diags = lint(src, &cfg);
+            assert_eq!(diags.len(), 1, "{src}");
+            let (fixed, count) = apply_fixes(src, &diags);
+            assert_eq!(count, 1, "{src}");
+            assert_eq!(fixed, expected);
+        }
+
+        // No fix for a JSX attribute with an HTML entity
+        let entity = r#"<FormattedMessage defaultMessage="a  &amp; b" />"#;
+        let diags = lint(entity, &cfg);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(apply_fixes(entity, &diags).1, 0);
     }
 
     // 5. no-complex-selectors

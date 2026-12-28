@@ -445,7 +445,8 @@ pub fn extract_message_from_jsx_opening(
 
 /// Build a `Fix` that replaces a string/template literal value span with a new message string,
 /// matching `patchMessage` in `eslint-plugin-formatjs`: double quotes (`"`) for string literals
-/// and backticks (`` ` ``) for template literals.
+/// and backticks (`` ` ``) for template literals. A JSX attribute string has no backslash escapes, so
+/// a message with a double quote goes into an expression container.
 pub fn patch_message_fix(source: &str, value_span: Span, new_message: &str) -> Option<Fix> {
     let start = value_span.start as usize;
     let end = value_span.end as usize;
@@ -463,20 +464,33 @@ pub fn patch_message_fix(source: &str, value_span: Span, new_message: &str) -> O
         '`' => '`',
         _ => return None,
     };
-    let escaped = escape_for_quote(new_message, out_quote);
+    let is_jsx_attribute_string = out_quote == '"' && source[..start].trim_end().ends_with('=');
+    let replacement = if is_jsx_attribute_string {
+        // The message still has its HTML entities, which an expression container would not decode.
+        if raw.contains('&') {
+            return None;
+        }
+        if new_message.contains('"') {
+            format!("{{\"{}\"}}", escape_for_quote(new_message, '"'))
+        } else {
+            format!("\"{new_message}\"")
+        }
+    } else {
+        let escaped = escape_for_quote(new_message, out_quote);
+        format!("{out_quote}{escaped}{out_quote}")
+    };
     Some(Fix {
-        edits: vec![TextEdit::new(
-            value_span,
-            format!("{out_quote}{escaped}{out_quote}"),
-        )],
+        edits: vec![TextEdit::new(value_span, replacement)],
     })
 }
 
 fn escape_for_quote(s: &str, quote: char) -> String {
     let mut out = String::with_capacity(s.len());
-    for ch in s.chars() {
+    let mut chars = s.chars().peekable();
+    while let Some(ch) = chars.next() {
         match ch {
             '\\' => out.push_str("\\\\"),
+            '$' if quote == '`' && chars.peek() == Some(&'{') => out.push_str("\\$"),
             '\n' if quote != '`' => out.push_str("\\n"),
             '\r' if quote != '`' => out.push_str("\\r"),
             '\t' if quote != '`' => out.push_str("\\t"),
